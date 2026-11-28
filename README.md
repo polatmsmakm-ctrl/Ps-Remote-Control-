@@ -51,6 +51,8 @@ Settings > **Stream quality**:
 | **1080p - 60 fps** (default) | Cable or fast Wi-Fi, 5 GHz |
 | **720p - 60 fps** | Weaker Wi-Fi, or if the picture stutters |
 
+**Bitrate:** Automatic streams 1080p at 25 Mbit/s. On a cable or strong 5 GHz Wi-Fi you can raise it to 30-40; if the picture stutters, lower it.
+
 H.265 (on by default for PS5) gives a better picture for the same amount of data. The graphics card
 decodes the video when it can; the processor takes over when it cannot.
 

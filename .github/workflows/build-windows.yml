@@ -48,6 +48,8 @@ jobs:
       - name: Package
         run: |
           scripts/package-windows.sh build/PSRemoteControl.exe PSRemoteControl /ucrt64
+          if [ -f /ucrt64/bin/SDL3.dll ] && [ ! -f PSRemoteControl/SDL3.dll ]; then echo "SDL3.dll missing from the package"; exit 1; fi
+          ls PSRemoteControl
           cp LICENSE PSRemoteControl/LICENSE.txt
           cp README.md PSRemoteControl/README.md
           zip -r PSRemoteControl-Windows.zip PSRemoteControl

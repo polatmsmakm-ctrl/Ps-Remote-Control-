@@ -8,6 +8,16 @@ cp "$exe" "$out/"
 
 declare -A seen
 queue=("$exe")
+
+# DLLs loaded at runtime with LoadLibrary, so they are not in any import table.
+# MSYS2's SDL2 is sdl2-compat, which loads SDL3.dll when the app starts.
+for dll in SDL3.dll; do
+	if [[ -f "$prefix/bin/$dll" ]]; then
+		seen[${dll,,}]=1
+		cp "$prefix/bin/$dll" "$out/"
+		queue+=("$prefix/bin/$dll")
+	fi
+done
 while [[ ${#queue[@]} -gt 0 ]]; do
 	f="${queue[0]}"; queue=("${queue[@]:1}")
 	while read -r dll; do
