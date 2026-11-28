@@ -6,6 +6,12 @@ console once with the PIN it shows, then press **Play**.
 > Not made by, affiliated with or endorsed by Sony Interactive Entertainment. PlayStation, PS4 and
 > PS5 are trademarks of their owner.
 
+![Your consoles](docs/home.png)
+
+| Sign in | Link with the PIN | Settings |
+|---|---|---|
+| ![Sign in](docs/welcome.png) | ![Link](docs/link.png) | ![Settings](docs/settings.png) |
+
 ## Download
 
 Get **PSRemoteControl-Windows.zip** from the
