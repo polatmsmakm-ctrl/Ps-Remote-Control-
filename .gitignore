@@ -1,0 +1,3 @@
+build/
+*.bmp
+selftest_config.json
