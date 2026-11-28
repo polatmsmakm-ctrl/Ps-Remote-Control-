@@ -49,8 +49,16 @@ bool Stream::start(const SavedConsole &c, const std::string &host, const uint8_t
 		: CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;
 	chiaki_connect_video_profile_preset(&profile, res, CHIAKI_VIDEO_FPS_PRESET_60);
 	profile.codec = (c.ps5 && prefs.hevc) ? CHIAKI_CODEC_H265 : CHIAKI_CODEC_H264;
+	// The console's own presets (15 Mbit/s at 1080p) smear detail in motion. A PS5 takes much more
+	// on a home network, so "Automatic" asks for it; the slider in Settings can still set any value.
 	if(prefs.bitrate_kbps > 0)
 		profile.bitrate = (unsigned int)prefs.bitrate_kbps;
+	else if(c.ps5)
+		profile.bitrate = res == CHIAKI_VIDEO_RESOLUTION_PRESET_1080p ? 30000 : 18000;
+	else
+		profile.bitrate = res == CHIAKI_VIDEO_RESOLUTION_PRESET_1080p ? 15000 : 10000;
+	chiaki_log(log, CHIAKI_LOG_INFO, "Asking for %ux%u at %u fps, %u kbit/s, %s", profile.width, profile.height,
+		profile.max_fps, profile.bitrate, chiaki_codec_is_h265(profile.codec) ? "H.265" : "H.264");
 	st.codec = chiaki_codec_is_h265(profile.codec) ? "H.265" : "H.264";
 
 	// Video: hardware first, software if the GPU path is not there.
@@ -317,6 +325,11 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 		src = sw_frame;
 	}
 
+	// Full-range video read as limited range looks washed out (and the other way round, crushed).
+	SDL_YUV_CONVERSION_MODE mode = src->color_range == AVCOL_RANGE_JPEG ? SDL_YUV_CONVERSION_JPEG : SDL_YUV_CONVERSION_BT709;
+	if(SDL_GetYUVConversionMode() != mode)
+		SDL_SetYUVConversionMode(mode);
+
 	int fmt = src->format;
 	Uint32 want;
 	if(fmt == AV_PIX_FMT_NV12 && nv12_ok)
@@ -339,7 +352,7 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 				return false;
 		}
 		sws = sws_getCachedContext(sws, src->width, src->height, (AVPixelFormat)fmt,
-			src->width, src->height, AV_PIX_FMT_YUV420P, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
+			src->width, src->height, AV_PIX_FMT_YUV420P, SWS_BICUBIC, nullptr, nullptr, nullptr);
 		if(!sws)
 			return false;
 		sws_scale(sws, src->data, src->linesize, 0, src->height, conv_frame->data, conv_frame->linesize);
@@ -358,6 +371,9 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 		}
 		if(!texture)
 			return false;
+		// Smooth scaling to the window: nearest-pixel scaling (SDL's default) looks blocky.
+		SDL_SetTextureScaleMode(texture, SDL_ScaleModeBest);
+		chiaki_log(log, CHIAKI_LOG_INFO, "Video %dx%d (%s)", src->width, src->height, av_get_pix_fmt_name((AVPixelFormat)f->format));
 		tex_w = src->width;
 		tex_h = src->height;
 		tex_format = want;
