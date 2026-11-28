@@ -51,6 +51,8 @@ bool Stream::start(const SavedConsole &c, const std::string &host, const uint8_t
 	profile.codec = (c.ps5 && prefs.hevc) ? CHIAKI_CODEC_H265 : CHIAKI_CODEC_H264;
 	if(prefs.bitrate_kbps > 0)
 		profile.bitrate = (unsigned int)prefs.bitrate_kbps;
+	else if(res == CHIAKI_VIDEO_RESOLUTION_PRESET_1080p)
+		profile.bitrate = 25000; // "Automatic" at 1080p: the preset's ~15 Mbit/s blocks up in fast scenes
 	st.codec = chiaki_codec_is_h265(profile.codec) ? "H.265" : "H.264";
 
 	// Video: hardware first, software if the GPU path is not there.
@@ -358,6 +360,9 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 		}
 		if(!texture)
 			return false;
+		// Smooth scaling: SDL's default is nearest-neighbour, which made the picture jagged and
+		// shimmering whenever the window is not exactly the stream's size.
+		SDL_SetTextureScaleMode(texture, SDL_ScaleModeLinear);
 		tex_w = src->width;
 		tex_h = src->height;
 		tex_format = want;

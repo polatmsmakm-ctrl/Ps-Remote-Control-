@@ -955,7 +955,7 @@ void App::ui_settings_dialog()
 	ImGui::Checkbox("Use the graphics card to decode", &p.hw_decode);
 	int mbps = p.bitrate_kbps / 1000;
 	ImGui::SetNextItemWidth(260 * s);
-	if(ImGui::SliderInt("Bitrate", &mbps, 0, 40, mbps == 0 ? "Automatic" : "%d Mbit/s"))
+	if(ImGui::SliderInt("Bitrate", &mbps, 0, 40, mbps == 0 ? "Automatic (25 at 1080p)" : "%d Mbit/s"))
 		p.bitrate_kbps = mbps * 1000;
 
 	ImGui::Dummy(ImVec2(0, 4 * s));
