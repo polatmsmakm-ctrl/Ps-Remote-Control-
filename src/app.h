@@ -108,7 +108,7 @@ private:
 
 	// home
 	std::string add_host_text;
-	bool open_link = false, open_settings = false, open_error = false;
+	bool open_link = false, open_settings = false, open_error = false, close_link = false;
 	Card link_card;
 	std::string link_pin;
 	std::string link_error;

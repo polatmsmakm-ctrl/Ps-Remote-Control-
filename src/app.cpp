@@ -271,7 +271,7 @@ void App::update()
 		discovery.add_host(c.host);
 		linker.cancel();
 		open_link = false;
-		ImGui::CloseCurrentPopup();
+		close_link = true; // the dialog closes itself on its next frame
 		toast("Linked " + c.nickname + ". Press Play to start.", OK, 6);
 	}
 	else if(ls == Linker::FAILED)
@@ -835,6 +835,13 @@ void App::ui_link_dialog()
 	if(!ImGui::BeginPopupModal("Link a console", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
 		ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize))
 		return;
+	if(close_link)
+	{
+		close_link = false;
+		ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+		return;
+	}
 	bool working = (Linker::State)linker.poll() == Linker::WORKING;
 	ImGui::PushFont(fonts.title);
 	ImGui::Text("Link %s", link_card.found.name.empty() ? "your console" : link_card.found.name.c_str());
