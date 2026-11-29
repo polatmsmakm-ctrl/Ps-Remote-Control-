@@ -15,6 +15,7 @@ struct StreamPrefs
 	int bitrate_kbps = 0;    // 0 = the preset's default
 	bool fullscreen = true;  // go fullscreen when a stream starts
 	bool fill = false;       // fill the window (crop) instead of letterboxing
+	bool sharp = true;       // enlarge with Lanczos on the CPU on screens above 1080p
 	bool vsync = true;
 	int volume = 100;        // 0..100
 };

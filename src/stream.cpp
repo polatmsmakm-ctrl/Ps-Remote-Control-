@@ -1,6 +1,7 @@
 #include "stream.h"
 
 extern "C" {
+#include <libavutil/opt.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/pixdesc.h>
@@ -162,6 +163,11 @@ void Stream::finish()
 	av_frame_free(&conv_frame);
 	sws_freeContext(sws);
 	sws = nullptr;
+	av_frame_free(&up_frame);
+	sws_freeContext(up_sws);
+	up_sws = nullptr;
+	up_too_slow = false;
+	up_ms = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -330,6 +336,8 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 	if(SDL_GetYUVConversionMode() != mode)
 		SDL_SetYUVConversionMode(mode);
 
+	upscale(src);
+
 	int fmt = src->format;
 	Uint32 want;
 	if(fmt == AV_PIX_FMT_NV12 && nv12_ok)
@@ -386,6 +394,70 @@ bool Stream::upload(SDL_Renderer *r, AVFrame *f)
 	return true;
 }
 
+// The console sends at most 1080p. On a bigger screen (1440p, 4K) the GPU's bilinear filter makes
+// it soft, so the frame is enlarged here with Lanczos on several CPU threads and drawn 1:1.
+// If that ever takes too long for 60 fps on this PC, it turns itself off for the session.
+bool Stream::upscale(AVFrame *&src)
+{
+	st.sharp = false;
+	if(!sharp || view_w <= 0 || view_h <= 0)
+		return false;
+	float sx = (float)view_w / src->width, sy = (float)view_h / src->height;
+	float sc = view_fill ? std::max(sx, sy) : std::min(sx, sy);
+	int tw = ((int)(src->width * sc)) & ~1, th = ((int)(src->height * sc)) & ~1;
+	if(sc < 1.05f || tw > 3840 || th > 2160)
+		return false; // not enlarging (or too big to do every frame): the GPU path is as good
+
+	int key[5] = {src->width, src->height, src->format, tw, th};
+	if(!up_sws || memcmp(key, up_key, sizeof(key)) != 0)
+	{
+		sws_freeContext(up_sws);
+		up_sws = sws_alloc_context();
+		if(!up_sws)
+			return false;
+		av_opt_set_int(up_sws, "srcw", src->width, 0);
+		av_opt_set_int(up_sws, "srch", src->height, 0);
+		av_opt_set_int(up_sws, "src_format", src->format, 0);
+		av_opt_set_int(up_sws, "dstw", tw, 0);
+		av_opt_set_int(up_sws, "dsth", th, 0);
+		av_opt_set_int(up_sws, "dst_format", AV_PIX_FMT_YUV420P, 0);
+		av_opt_set_int(up_sws, "sws_flags", SWS_LANCZOS | SWS_ACCURATE_RND, 0);
+		av_opt_set_int(up_sws, "threads", 0, 0); // one per core
+		if(sws_init_context(up_sws, nullptr, nullptr) < 0)
+		{
+			sws_freeContext(up_sws);
+			up_sws = nullptr;
+			up_too_slow = true; // cannot do it here: stay on the GPU path
+			return false;
+		}
+		memcpy(up_key, key, sizeof(key));
+		if(!up_frame)
+			up_frame = av_frame_alloc();
+		av_frame_unref(up_frame);
+		up_frame->format = AV_PIX_FMT_YUV420P;
+		up_frame->width = tw;
+		up_frame->height = th;
+		if(av_frame_get_buffer(up_frame, 64) < 0)
+			return false;
+		chiaki_log(log, CHIAKI_LOG_INFO, "Sharp upscaling %dx%d -> %dx%d", src->width, src->height, tw, th);
+	}
+	Uint64 t0 = SDL_GetPerformanceCounter();
+	if(sws_scale_frame(up_sws, up_frame, src) < 0)
+		return false;
+	double ms = (SDL_GetPerformanceCounter() - t0) * 1000.0 / SDL_GetPerformanceFrequency();
+	up_ms = up_ms == 0 ? ms : up_ms * 0.95 + ms * 0.05;
+	if(up_ms > 9.0)
+	{
+		chiaki_log(log, CHIAKI_LOG_WARNING, "Sharp upscaling takes %.1f ms a frame here; using the GPU instead", up_ms);
+		up_too_slow = true;
+		sharp = false;
+	}
+	up_frame->color_range = src->color_range;
+	src = up_frame;
+	st.sharp = true;
+	return true;
+}
+
 void Stream::update(SDL_Renderer *r)
 {
 	if(!started)
@@ -430,5 +502,7 @@ void Stream::draw(SDL_Renderer *r, int w, int h, bool fill)
 	dst.h = (int)(tex_h * s);
 	dst.x = (w - dst.w) / 2;
 	dst.y = (h - dst.h) / 2;
+	st.shown_w = dst.w;
+	st.shown_h = dst.h;
 	SDL_RenderCopy(r, texture, nullptr, &dst);
 }

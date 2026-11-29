@@ -77,6 +77,7 @@ bool Config::load(const std::string &file)
 		prefs.bitrate_kbps = (int)jint(p, "bitrate_kbps", prefs.bitrate_kbps);
 		prefs.fullscreen = jint(p, "fullscreen", prefs.fullscreen) != 0;
 		prefs.fill = jint(p, "fill", prefs.fill) != 0;
+		prefs.sharp = jint(p, "sharp", prefs.sharp) != 0;
 		prefs.vsync = jint(p, "vsync", prefs.vsync) != 0;
 		prefs.volume = (int)jint(p, "volume", prefs.volume);
 	}
@@ -127,6 +128,7 @@ bool Config::save() const
 	json_object_object_add(p, "bitrate_kbps", json_object_new_int(prefs.bitrate_kbps));
 	json_object_object_add(p, "fullscreen", json_object_new_boolean(prefs.fullscreen));
 	json_object_object_add(p, "fill", json_object_new_boolean(prefs.fill));
+	json_object_object_add(p, "sharp", json_object_new_boolean(prefs.sharp));
 	json_object_object_add(p, "vsync", json_object_new_boolean(prefs.vsync));
 	json_object_object_add(p, "volume", json_object_new_int(prefs.volume));
 	json_object_object_add(root, "stream", p);

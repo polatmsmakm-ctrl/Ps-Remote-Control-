@@ -305,6 +305,9 @@ void App::update()
 	// Streaming
 	if(stream && stream->active())
 	{
+		int vw, vh;
+		SDL_GetRendererOutputSize(renderer, &vw, &vh);
+		stream->set_view(vw, vh, cfg.prefs.fill, cfg.prefs.sharp);
 		stream->update(renderer);
 		StreamEvent ev;
 		while(stream->take_event(ev))
@@ -962,6 +965,7 @@ void App::ui_settings_dialog()
 	ImGui::TextColored(MUTED, "SCREEN AND SOUND");
 	ImGui::Checkbox("Go fullscreen when a stream starts (F11 toggles)", &p.fullscreen);
 	ImGui::Checkbox("Fill the screen (crops the edges) instead of black bars", &p.fill);
+	ImGui::Checkbox("Sharp upscaling on 1440p / 4K screens (uses the processor)", &p.sharp);
 	ImGui::Checkbox("VSync (smoother, a little more delay) - applies on restart", &p.vsync);
 	ImGui::SetNextItemWidth(260 * s);
 	ImGui::SliderInt("Volume", &p.volume, 0, 100, "%d%%");
@@ -1105,6 +1109,8 @@ void App::ui_stream_menu()
 		ImGui::PushFont(fonts.small);
 		ImGui::TextColored(MUTED, "%dx%d  -  %.0f fps  -  %.1f Mbit/s  -  %s %s", st.width, st.height, st.fps, st.mbps,
 			st.codec, st.hw ? "(GPU)" : "(CPU)");
+		ImGui::TextColored(st.frames_lost ? WARN : MUTED, "Shown at %dx%d%s  -  %d frames lost on the network",
+			st.shown_w, st.shown_h, st.sharp ? " (sharp upscaling)" : "", st.frames_lost);
 		ImGui::PopFont();
 	}
 	ImGui::Dummy(ImVec2(0, 2 * s));

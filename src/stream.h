@@ -36,6 +36,8 @@ struct StreamStats
 	bool hw = false;
 	const char *codec = "";
 	int frames_lost = 0;
+	bool sharp = false;        // Lanczos upscaling on the CPU is on
+	int shown_w = 0, shown_h = 0; // size it is drawn at
 };
 
 class Stream
@@ -61,6 +63,11 @@ public:
 	void send_login_pin(const std::string &pin);
 	void sleep_console();
 	void set_volume(int percent) { volume = percent; }
+	// Where the picture goes, so it can be enlarged sharply on the CPU before the GPU draws it.
+	void set_view(int w, int h, bool fill, bool sharp_upscale)
+	{
+		view_w = w; view_h = h; view_fill = fill; sharp = sharp_upscale && !up_too_slow;
+	}
 	const std::string &console_name() const { return name; }
 
 private:
@@ -93,6 +100,15 @@ private:
 	bool nv12_ok = true;
 	AVFrame *sw_frame = nullptr, *conv_frame = nullptr;
 	SwsContext *sws = nullptr;
+
+	// Sharp upscaling
+	bool upscale(AVFrame *&src);
+	int view_w = 0, view_h = 0;
+	bool view_fill = false, sharp = true, up_too_slow = false;
+	SwsContext *up_sws = nullptr;
+	AVFrame *up_frame = nullptr;
+	int up_key[5] = {};
+	double up_ms = 0;
 
 	std::mutex events_mutex;
 	std::deque<StreamEvent> events;
